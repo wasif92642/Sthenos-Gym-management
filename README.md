@@ -1,148 +1,276 @@
 # STHENOS GYM — Customer Management System
 
-A full-stack gym customer management application with admin portal, customer registration, fee tracking, PDF generation, thermal receipt printing, and real-time fee alerts.
+A full-stack gym management platform for member registration, monthly fee tracking, PDF documents, thermal receipts, customizable branding, and real-time fee alerts with sound notifications.
+
+Built by **Dextor Technologies** for **STHENOS GYM**.
 
 ## Tech Stack
 
 | Layer | Technology |
 |-------|------------|
-| Frontend | React 18, Vite, React Router |
+| Frontend | React 18, Vite, React Router, Axios |
 | Backend | Node.js, Express.js |
-| Database | MySQL |
-| Auth | JWT with role-based access control |
-| PDF | PDFKit |
-| File Upload | Multer |
+| Database | MySQL 8.0+ |
+| Auth | JWT (7-day sessions), role-based access |
+| PDF | PDFKit + drag-and-drop template designer |
+| Uploads | Multer (photos, logos, alert sounds) |
 
 ## Features
 
-- **Admin Login** — Secure JWT authentication with role-based access (super_admin, admin, staff)
-- **Active Customers** — Search, filter, sort, and manage active members
-- **Register Customer** — Full registration form with photo upload & webcam capture
-- **Dynamic Custom Fields** — Add/update/remove form fields from Settings without code changes
-- **PDF Registration Form** — Auto-generated on registration, stored locally, viewable on customer detail page
-- **All Customers** — Advanced filters (name, phone, CNIC, package, fee status, date range, status)
-- **Fee Management** — Monthly fee tracking based on registration date, mark as paid, generate invoices
-- **Thermal Receipts** — 2-inch and 4-inch receipt printing via browser (USB, Bluetooth, LAN, wireless)
-- **Dashboard Alerts** — Due today & overdue fee notifications with sound alerts
-- **Responsive UI** — Clean dark theme, mobile-friendly sidebar
+### Members
+- **Register Customer** — Full form with photo upload & webcam capture
+- **Active / All Customers** — Search, filter, sort; quick search across name, phone, CNIC, code
+- **Customer Detail** — Profile, registration PDF, fee history, custom fields
+- **Dynamic Custom Fields** — Add/edit/remove registration fields from Settings (no code changes)
+- **Package Types** — CRUD for membership packages with default monthly fees
+
+### Fees & Payments
+- **Monthly Fee Engine** — Fees generated from registration month; due day from **fee submission date**
+- **Fee Management** — Global search (LIKE across all fields), advanced filters, sort, CSV export, sync
+- **Mark as Paid** — Generates PDF invoice + thermal receipt (2" / 4")
+- **Fee Alerts** — Due today & overdue lists with badge counts, toast notifications, and configurable sound
+
+### Dashboard
+- Revenue trend chart (last 6 months), collection rate ring, package breakdown
+- Recent payments & registrations, fee health summary, quick-action buttons
+- Clickable stat cards linking to relevant pages
+
+### Branding & Settings
+- **App logo** — Shown on login page and sidebar
+- **Theme colors** — Primary, accent, backgrounds; reset to defaults
+- **Alert sound** — Built-in tones (chime, beep, bell, urgent) or custom audio upload; duration & poll interval
+- **Password change** for admin accounts
+
+### PDF Designer
+- Drag-and-drop designer for registration forms and fee receipts
+- Page sizes: A4, 2-inch, 4-inch thermal
+- Live preview and zoom
 
 ## Prerequisites
 
 - [Node.js](https://nodejs.org/) v18+
 - [MySQL](https://www.mysql.com/) 8.0+
 
-## Setup
+## Quick Start
 
-### 1. Database
+### 1. Clone & install
 
-Create the database and seed default data:
+```powershell
+cd "STHENOS GYM"
+npm run install:all
+```
 
-```bash
-# Start MySQL, then from project root:
+Or install each app separately:
+
+```powershell
+cd backend
+npm install
+
+cd ..\frontend
+npm install
+```
+
+### 2. Configure environment
+
+```powershell
 cd backend
 copy .env.example .env
-# Edit .env with your MySQL credentials
+```
 
-npm install
+Edit `backend/.env` with your MySQL password and a strong `JWT_SECRET`.
+
+### 3. Database setup
+
+```powershell
+cd backend
 npm run seed
 ```
 
-Default admin credentials:
-- **Username:** `admin`
-- **Password:** `admin123`
+This runs `database/schema.sql` (schema + seed data), creates the default admin, and inserts default PDF templates.
 
-> Change the password immediately after first login via Settings.
+| Item | Value |
+|------|--------|
+| Username | `admin` |
+| Password | `admin123` |
 
-### 2. Backend
+> Change the password after first login in **Settings**.
 
-```bash
+`npm run migrate` is an alias for `npm run seed` (safe to re-run; uses `ON DUPLICATE KEY` where applicable).
+
+### 4. Run the app
+
+**Terminal 1 — API:**
+
+```powershell
 cd backend
-npm install
 npm run dev
 ```
 
-API runs at `http://localhost:5000`
+API: `http://localhost:5000`
 
-### 3. Frontend
+**Terminal 2 — Frontend:**
 
-```bash
+```powershell
 cd frontend
-npm install
 npm run dev
 ```
 
-App runs at `http://localhost:5173`
+App: `http://localhost:5173`
+
+From the project root you can also use:
+
+```powershell
+npm run dev:backend
+npm run dev:frontend
+```
 
 ## Environment Variables
 
-Copy `backend/.env.example` to `backend/.env`:
-
-```env
-PORT=5000
-DB_HOST=localhost
-DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=your_password
-DB_NAME=sthenos_gym
-JWT_SECRET=your_secret_key
-FRONTEND_URL=http://localhost:5173
-```
-
-## API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/auth/login` | Admin login |
-| GET | `/api/auth/profile` | Get current admin profile |
-| GET | `/api/customers` | List customers (with filters) |
-| POST | `/api/customers` | Register new customer |
-| GET | `/api/customers/:id` | Customer detail |
-| GET | `/api/fees/dashboard` | Dashboard statistics |
-| GET | `/api/fees/pending` | Pending fee records |
-| POST | `/api/fees/:id/pay` | Mark fee as paid + generate invoice |
-| GET | `/api/settings/custom-fields` | Get active custom fields |
-| POST | `/api/settings/custom-fields` | Create custom field |
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `PORT` | API port | `5000` |
+| `DB_HOST` | MySQL host | `localhost` |
+| `DB_PORT` | MySQL port | `3306` |
+| `DB_USER` | MySQL user | `root` |
+| `DB_PASSWORD` | MySQL password | — |
+| `DB_NAME` | Database name | `sthenos_gym` |
+| `JWT_SECRET` | Token signing key | *(change in production)* |
+| `JWT_EXPIRES_IN` | Session length | `7d` |
+| `RATE_LIMIT_MAX` | Max requests per IP / 15 min | `2000` (dev) |
+| `UPLOAD_DIR` | Upload folder name | `uploads` |
+| `FRONTEND_URL` | CORS origin | `http://localhost:5173` |
 
 ## Project Structure
 
 ```
 STHENOS GYM/
 ├── backend/
-│   ├── config/         # DB, JWT, uploads config
-│   ├── controllers/    # Route handlers
-│   ├── database/       # schema.sql — full schema + seed data
-│   ├── middleware/     # Auth, validation, upload
-│   ├── routes/         # API routes
-│   ├── scripts/        # seed.js
-│   ├── utils/          # PDF generator, fee helpers
-│   ├── uploads/        # Photos, PDFs, invoices (auto-created)
+│   ├── config/           # Database, JWT, uploads
+│   ├── controllers/      # Auth, customers, fees, settings, templates
+│   ├── database/
+│   │   └── schema.sql    # Full schema + seed (packages, gym settings)
+│   ├── middleware/       # Auth, validation, file upload
+│   ├── routes/           # API route definitions
+│   ├── scripts/
+│   │   └── seed.js       # Applies schema.sql + admin + PDF templates
+│   ├── utils/            # Fee logic, PDF generator, template renderer
+│   ├── uploads/          # photos/, pdfs/, invoices/, logos/, sounds/
 │   └── server.js
 ├── frontend/
 │   └── src/
-│       ├── components/ # Layout, PhotoCapture, etc.
-│       ├── pages/      # All app pages
-│       ├── services/   # API client
-│       └── context/    # Auth context
+│       ├── components/   # Layout, shared UI, alerts, photo capture
+│       ├── context/      # Auth, theme, fee alerts
+│       ├── pages/        # Dashboard, fees, customers, settings, PDF designer
+│       ├── services/     # API client (axios)
+│       └── utils/        # Alert sound helpers
+├── package.json          # Root scripts (install:all, seed, dev:*)
+└── README.md
 ```
+
+## App Pages
+
+| Route | Description |
+|-------|-------------|
+| `/login` | Admin login (uses custom logo & gym name) |
+| `/` | Dashboard — stats, charts, recent activity, alerts |
+| `/active-customers` | Active members list |
+| `/register` | New customer registration |
+| `/customers` | All customers with advanced filters |
+| `/customers/:id` | Customer detail |
+| `/fees` | Fee management, search, payments, alerts |
+| `/pdf-designer` | PDF template designer |
+| `/settings` | Logo, theme, alert sound, packages, custom fields, password |
+
+## API Overview
+
+Base URL: `http://localhost:5000/api`
+
+### Public
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/public/gym-settings` | Theme, logo, gym name (no auth) |
+| GET | `/health` | Health check |
+
+### Auth
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/auth/login` | Login → JWT |
+| GET | `/auth/profile` | Current admin |
+| POST | `/auth/change-password` | Change password |
+
+### Customers
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/customers` | List with search & filters |
+| POST | `/customers` | Register (multipart) |
+| GET | `/customers/:id` | Detail |
+| PUT | `/customers/:id` | Update |
+| PATCH | `/customers/:id/status` | Active / inactive / suspended |
+| DELETE | `/customers/:id` | Delete |
+
+### Fees
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/fees/dashboard` | Dashboard analytics |
+| GET | `/fees/records` | Fee list with search, filters, summary |
+| GET | `/fees/due-alerts` | Due today & overdue (`?sync=false` for light poll) |
+| POST | `/fees/sync` | Full fee sync for all active members |
+| POST | `/fees/:id/pay` | Mark paid + invoice PDF |
+| POST | `/fees/:id/reprint` | Regenerate receipt PDF |
+
+### Settings & Templates
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET/POST/PUT/DELETE | `/settings/custom-fields` | Dynamic form fields |
+| GET/POST/PUT/DELETE | `/settings/packages` | Package types |
+| GET/PUT | `/templates/gym-settings` | Gym & alert settings |
+| POST | `/templates/app-logo` | Upload application logo |
+| POST | `/templates/alert-sound` | Upload custom alert audio |
+| GET/POST/PUT/DELETE | `/templates` | PDF templates |
+| POST | `/templates/preview` | Preview PDF layout |
+
+All protected routes require `Authorization: Bearer <token>`.
+
+## Fee Logic
+
+- Fee records are created from the **registration month** through the current month for each active customer.
+- **Due date** day-of-month comes from **fee submission date** (falls back to registration date).
+- Status: `pending` → `overdue` (after due date) → `paid`.
+- Background alert polling syncs lightly; full sync runs on demand or periodically.
 
 ## Thermal Printing
 
-After marking a fee as paid, use **Print Receipt (2inch)** or **Print Receipt (4inch)** buttons. The browser print dialog supports:
+After payment, use **Print Receipt (2")** or **Print Receipt (4")**. The browser print dialog supports USB, Bluetooth, LAN, and wireless thermal printers. Select the correct paper size in the print dialog.
 
-- USB thermal printers
-- Bluetooth printers (via OS pairing)
-- Network/LAN printers
-- Wireless printers
+## Production Build
 
-Select your thermal printer in the print dialog and set paper size accordingly.
+```powershell
+cd frontend
+npm run build
+
+cd ..\backend
+npm start
+```
+
+Serve the frontend `dist/` via your web server or configure the backend to serve static files. Set `NODE_ENV=production`, a strong `JWT_SECRET`, HTTPS, and restrict MySQL user permissions.
 
 ## Security Notes
 
-- Change default admin password on first login
-- Set a strong `JWT_SECRET` in production
-- Use HTTPS in production
-- Restrict database user permissions
-- Keep `uploads/` directory outside public web root in production (served via authenticated routes)
+- Change the default admin password immediately
+- Use a long random `JWT_SECRET` in production
+- Enable HTTPS; do not expose MySQL publicly
+- Rate limiting is enabled (`RATE_LIMIT_MAX`); tune for your traffic
+- Uploaded files live in `backend/uploads/` — serve through authenticated routes in production where possible
+
+## Troubleshooting
+
+| Issue | Fix |
+|-------|-----|
+| Login / API errors | Check MySQL is running and `DB_PASSWORD` in `.env` is correct |
+| Empty fees | Open **Fee Management** → **Sync Fees**, or register customers with valid dates |
+| No alert sound | Click anywhere on the page once (browser autoplay), enable **Sound On** in the top bar |
+| Session expired | Sign in again; sessions last 7 days by default |
+| Too many requests | Wait a moment or increase `RATE_LIMIT_MAX` in `.env` and restart the API |
 
 ## License
 

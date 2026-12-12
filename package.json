@@ -8,6 +8,10 @@
     "dev:backend": "npm run dev --prefix backend",
     "dev:frontend": "npm run dev --prefix frontend",
     "start:backend": "npm start --prefix backend",
-    "build:frontend": "npm run build --prefix frontend"
-  }
+    "build:frontend": "npm run build --prefix frontend",
+    "seed:demo": "npm run seed:demo --prefix backend",
+    "test": "npm test --prefix backend",
+    "test:integration": "npm run test:integration --prefix backend"
+  },
+  "license": "MIT"
 }

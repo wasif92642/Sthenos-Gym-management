@@ -150,6 +150,7 @@ exports.updateGymSettings = async (req, res) => {
       'alert_sound_path', 'alert_poll_seconds',
       'app_logo_path', 'theme_primary', 'theme_accent',
       'theme_bg_primary', 'theme_bg_secondary',
+      'language', 'currency', 'locale', 'timezone', 'default_country_code',
     ];
     for (const key of allowed) {
       if (req.body[key] !== undefined) {

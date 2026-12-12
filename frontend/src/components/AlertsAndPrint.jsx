@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { formatMoney } from '../utils/format';
 import { playNotificationSound as playSound } from '../utils/alertSound';
 
 export {
@@ -76,7 +77,7 @@ export function ThermalPrintReceipt({ fee, customer, size = '4inch', gymName = '
         <div>Phone: {customer?.phone}</div>
         <div className="divider" />
         <div>Fee Month: {receiptData.fee_month ? new Date(receiptData.fee_month).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : ''}</div>
-        <div className="bold">Amount: PKR {parseFloat(receiptData.paid_amount || receiptData.amount || 0).toLocaleString()}</div>
+        <div className="bold">Amount: {formatMoney(receiptData.paid_amount || receiptData.amount)}</div>
         <div>Method: {(receiptData.payment_method || 'cash').toUpperCase()}</div>
         <div>Status: PAID</div>
         <div className="divider" />

@@ -5,12 +5,14 @@ import { customerAPI } from '../services/api';
 import { LoadingSpinner, StatusBadge, formatCurrency, formatDate, CustomerAvatar } from '../components/Shared';
 import { PaidReceiptActions } from '../components/AlertsAndPrint';
 import toast from 'react-hot-toast';
+import MembershipActions from '../components/MembershipActions';
 
 export default function CustomerDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [customer, setCustomer] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     customerAPI.getById(id)
@@ -20,7 +22,7 @@ export default function CustomerDetail() {
         navigate('/customers');
       })
       .finally(() => setLoading(false));
-  }, [id, navigate]);
+  }, [id, navigate, tick]);
 
   if (loading) return <div className="page"><LoadingSpinner /></div>;
   if (!customer) return null;
@@ -38,6 +40,7 @@ export default function CustomerDetail() {
       <div className="page-header">
         <h1>{customer.name}</h1>
         <p>{customer.customer_code} · <StatusBadge status={customer.status} /></p>
+        <div className="page-actions"><MembershipActions customer={customer} onChanged={() => setTick((n) => n + 1)} /></div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>

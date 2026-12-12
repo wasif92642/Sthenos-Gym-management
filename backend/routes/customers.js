@@ -1,7 +1,7 @@
 const express = require('express');
 const { body } = require('express-validator');
 const customerController = require('../controllers/customerController');
-const { authenticate } = require('../middleware/auth');
+const { authenticate, authorize } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
 const { photoUpload } = require('../middleware/upload');
 
@@ -29,6 +29,6 @@ router.post(
 
 router.put('/:id', photoUpload.single('photo'), customerController.updateCustomer);
 router.patch('/:id/status', customerController.updateCustomerStatus);
-router.delete('/:id', customerController.deleteCustomer);
+router.delete('/:id', authorize('super_admin', 'admin'), customerController.deleteCustomer);
 
 module.exports = router;

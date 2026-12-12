@@ -115,12 +115,20 @@ async function generateFeeRecordsForCustomer(customerId) {
     months.push(new Date(reg.getFullYear(), reg.getMonth(), 1));
   }
 
+  const [freezes] = await pool.execute(
+    'SELECT start_date, end_date FROM membership_freezes WHERE customer_id = ?', [customerId]
+  );
+  const frozenOn = (d) => freezes.some((f) => {
+    const s = parseLocalDate(f.start_date); const e = parseLocalDate(f.end_date);
+    return s && e && d >= s && d <= e;
+  });
+
   for (const month of months) {
     const feeMonth = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}-01`;
     const dueDate = getFeeDueDate(anchorDate, feeMonth);
     if (!dueDate) continue;
 
-    const status = getFeeStatusForDueDate(dueDate);
+    const status = frozenOn(dueDate) ? 'waived' : getFeeStatusForDueDate(dueDate);
 
     await pool.execute(
       `INSERT INTO fee_records (customer_id, fee_month, amount, due_date, status)
@@ -128,7 +136,7 @@ async function generateFeeRecordsForCustomer(customerId) {
        ON DUPLICATE KEY UPDATE
          amount = VALUES(amount),
          due_date = VALUES(due_date),
-         status = IF(status = 'paid', status, VALUES(status))`,
+         status = IF(status IN ('paid', 'waived'), status, VALUES(status))`,
       [customerId, feeMonth, customer.monthly_fee, formatLocalDate(dueDate), status]
     );
   }
@@ -142,7 +150,7 @@ async function recalculateCustomerFeeDueDates(customerId) {
   const anchorDate = getCustomerFeeAnchorDate(customer);
 
   const [records] = await pool.execute(
-    "SELECT * FROM fee_records WHERE customer_id = ? AND status != 'paid'",
+    "SELECT * FROM fee_records WHERE customer_id = ? AND status NOT IN ('paid', 'waived')",
     [customerId]
   );
 
@@ -215,6 +223,7 @@ module.exports = {
   generateCustomerCode,
   parseLocalDate,
   formatLocalDate,
+  todayLocal,
   getCustomerFeeAnchorDate,
   getFeeDueDate,
   generateFeeRecordsForCustomer,

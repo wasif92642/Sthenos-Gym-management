@@ -18,5 +18,8 @@ router.post(
 
 router.get('/profile', authenticate, authController.getProfile);
 router.post('/change-password', authenticate, authController.changePassword);
+router.post('/2fa/setup', authenticate, authController.twoFactorSetup);
+router.post('/2fa/enable', authenticate, authController.twoFactorEnable);
+router.post('/2fa/disable', authenticate, authController.twoFactorDisable);
 
 module.exports = router;

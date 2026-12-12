@@ -8,6 +8,11 @@ import { feeAPI } from '../services/api';
 import { ThermalPrintReceipt, PaidReceiptActions } from '../components/AlertsAndPrint';
 import { useFeeAlerts } from '../context/FeeAlertContext';
 import { SearchInput, SortSelect, LoadingSpinner, StatusBadge, formatCurrency, formatDate, EmptyState } from '../components/Shared';
+import { currencySymbol } from '../utils/format';
+import ReminderModal from '../components/ReminderModal';
+import PayLinkModal from '../components/PayLinkModal';
+import { paymentAPI } from '../services/api';
+import { useI18n } from '../context/I18nContext';
 import toast from 'react-hot-toast';
 
 const DEFAULT_FILTERS = {
@@ -102,6 +107,11 @@ export default function FeeManagement() {
   const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [payModal, setPayModal] = useState(null);
+  const [reminderFee, setReminderFee] = useState(null);
+  const [payFee, setPayFee] = useState(null);
+  const [payEnabled, setPayEnabled] = useState(false);
+  useEffect(() => { paymentAPI.status().then((r) => setPayEnabled(r.data.data.enabled)).catch(() => {}); }, []);
+  const { t } = useI18n();
   const [payForm, setPayForm] = useState({
     payment_method: 'cash', paid_amount: '', notes: '', invoice_size: '4inch',
   });
@@ -238,7 +248,9 @@ export default function FeeManagement() {
               <strong style={{ color: alertTab === 'overdue' ? 'var(--danger)' : 'var(--warning)', marginRight: '0.75rem' }}>
                 {formatCurrency(fee.amount)}
               </strong>
-              <button className="btn btn-success btn-sm" onClick={() => openPayModal(fee)}>Mark Paid</button>
+              <button className="btn btn-secondary btn-sm" onClick={() => setReminderFee(fee)} style={{ marginInlineEnd: 6 }}>{t('ai.remind')}</button>
+              {payEnabled && <button className="btn btn-secondary btn-sm" onClick={() => setPayFee(fee)} style={{ marginInlineEnd: 6 }}>Pay link</button>}
+<button className="btn btn-success btn-sm" onClick={() => openPayModal(fee)}>Mark Paid</button>
             </div>
           ))
         )}
@@ -410,11 +422,11 @@ export default function FeeManagement() {
             </div>
             <div className="form-group">
               <label>Min Amount</label>
-              <input type="number" className="form-control" value={filters.amountMin} onChange={(e) => updateFilter('amountMin', e.target.value)} placeholder="PKR" />
+              <input type="number" className="form-control" value={filters.amountMin} onChange={(e) => updateFilter('amountMin', e.target.value)} placeholder={currencySymbol()} />
             </div>
             <div className="form-group">
               <label>Max Amount</label>
-              <input type="number" className="form-control" value={filters.amountMax} onChange={(e) => updateFilter('amountMax', e.target.value)} placeholder="PKR" />
+              <input type="number" className="form-control" value={filters.amountMax} onChange={(e) => updateFilter('amountMax', e.target.value)} placeholder={currencySymbol()} />
             </div>
           </div>
         )}
@@ -481,7 +493,11 @@ export default function FeeManagement() {
                     </td>
                     <td>
                       {fee.status !== 'paid' ? (
-                        <button className="btn btn-success btn-sm" onClick={() => openPayModal(fee)}>Mark Paid</button>
+                        <>
+                          <button className="btn btn-secondary btn-sm" onClick={() => setReminderFee(fee)} style={{ marginInlineEnd: 6 }}>{t('ai.remind')}</button>
+              {payEnabled && <button className="btn btn-secondary btn-sm" onClick={() => setPayFee(fee)} style={{ marginInlineEnd: 6 }}>Pay link</button>}
+                          <button className="btn btn-success btn-sm" onClick={() => openPayModal(fee)}>Mark Paid</button>
+                        </>
                       ) : (
                         <PaidReceiptActions fee={fee} />
                       )}
@@ -493,6 +509,9 @@ export default function FeeManagement() {
           </div>
         )}
       </div>
+
+      {reminderFee && <ReminderModal fee={reminderFee} onClose={() => setReminderFee(null)} />}
+      {payFee && <PayLinkModal fee={payFee} onClose={() => setPayFee(null)} />}
 
       {payModal && (
         <div className="modal-overlay" onClick={() => setPayModal(null)}>
@@ -521,7 +540,7 @@ export default function FeeManagement() {
             </div>
 
             <div className="form-group">
-              <label>Amount Paid (PKR)</label>
+              <label>Amount Paid ({currencySymbol()})</label>
               <input type="number" className="form-control" value={payForm.paid_amount} onChange={(e) => setPayForm({ ...payForm, paid_amount: e.target.value })} />
             </div>
 

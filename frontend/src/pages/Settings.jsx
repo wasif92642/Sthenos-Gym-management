@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Settings as SettingsIcon, Plus, Trash2, Edit2, X, Save, RotateCcw, Volume2 } from 'lucide-react';
 import { settingsAPI, authAPI, templateAPI } from '../services/api';
-import { LoadingSpinner } from '../components/Shared';
+import { LoadingSpinner, formatCurrency } from '../components/Shared';
 import { useTheme, DEFAULT_THEME } from '../context/ThemeContext';
 import { useFeeAlerts } from '../context/FeeAlertContext';
 import {
@@ -11,6 +11,10 @@ import {
   playNotificationSound,
   unlockAudio,
 } from '../utils/alertSound';
+import { currencySymbol } from '../utils/format';
+import RegionalSettings from '../components/RegionalSettings';
+import TwoFactorCard from '../components/TwoFactorCard';
+import PaymentsCard from '../components/PaymentsCard';
 import toast from 'react-hot-toast';
 
 export default function Settings() {
@@ -321,8 +325,11 @@ export default function Settings() {
         <p>Manage custom form fields, packages, and account security</p>
       </div>
 
+      <RegionalSettings />
+      <PaymentsCard />
+
       <div className="card" style={{ marginBottom: '1.5rem' }}>
-        <h3 className="card-title" style={{ marginBottom: '1rem' }}>Application Logo & Theme</h3>
+        <h3 className="card-title" style={{ marginBottom: '1rem' }}>Branding</h3>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.5rem', alignItems: 'flex-start' }}>
           <div>
             <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.875rem' }}>App Logo</label>
@@ -343,23 +350,10 @@ export default function Settings() {
               <label>Gym / App Name</label>
               <input className="form-control" value={themeForm.gym_name} onChange={(e) => setThemeForm({ ...themeForm, gym_name: e.target.value })} />
             </div>
-            <div className="form-row">
-              <div className="form-group">
-                <label>Primary Color</label>
-                <input type="color" className="form-control" value={themeForm.theme_primary} onChange={(e) => setThemeForm({ ...themeForm, theme_primary: e.target.value })} />
-              </div>
-              <div className="form-group">
-                <label>Accent Color</label>
-                <input type="color" className="form-control" value={themeForm.theme_accent} onChange={(e) => setThemeForm({ ...themeForm, theme_accent: e.target.value })} />
-              </div>
-              <div className="form-group">
-                <label>Background</label>
-                <input type="color" className="form-control" value={themeForm.theme_bg_primary} onChange={(e) => setThemeForm({ ...themeForm, theme_bg_primary: e.target.value })} />
-              </div>
-              <div className="form-group">
-                <label>Card / Sidebar</label>
-                <input type="color" className="form-control" value={themeForm.theme_bg_secondary} onChange={(e) => setThemeForm({ ...themeForm, theme_bg_secondary: e.target.value })} />
-              </div>
+            <div className="form-group" style={{ maxWidth: 220 }}>
+              <label>Brand colour</label>
+              <input type="color" className="form-control" value={themeForm.theme_primary} onChange={(e) => setThemeForm({ ...themeForm, theme_primary: e.target.value, theme_accent: e.target.value })} />
+              <small>Used for buttons, links and highlights. Light / dark mode is switched from the top bar.</small>
             </div>
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
               <button className="btn btn-primary btn-sm" onClick={handleSaveTheme} disabled={savingTheme}>
@@ -372,7 +366,7 @@ export default function Settings() {
                 disabled={savingTheme}
                 title="Restore default STHENOS color palette"
               >
-                <RotateCcw size={16} /> Reset Colors
+                <RotateCcw size={16} /> Reset colour
               </button>
             </div>
           </div>
@@ -523,7 +517,7 @@ export default function Settings() {
                 <tr key={pkg.id}>
                   <td><strong>{pkg.name}</strong></td>
                   <td>{pkg.description || '—'}</td>
-                  <td>PKR {parseFloat(pkg.default_monthly_fee).toLocaleString()}</td>
+                  <td>{formatCurrency(pkg.default_monthly_fee)}</td>
                   <td>{pkg.duration_months} month(s)</td>
                   <td>{pkg.is_active ? '✓' : '✗'}</td>
                   <td>
@@ -553,6 +547,8 @@ export default function Settings() {
           <Link to="/pdf-designer?type=invoice" className="btn btn-secondary btn-sm">Payment Receipt Designer</Link>
         </div>
       </div>
+
+      <TwoFactorCard />
 
       <div className="card">
         <h3 className="card-title" style={{ marginBottom: '1rem' }}>Change Password</h3>
@@ -590,7 +586,7 @@ export default function Settings() {
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label>Monthly Fee (PKR)</label>
+                <label>Monthly Fee ({currencySymbol()})</label>
                 <input type="number" min="0" className="form-control" value={pkgForm.default_monthly_fee} onChange={(e) => setPkgForm({ ...pkgForm, default_monthly_fee: e.target.value })} />
               </div>
               <div className="form-group">

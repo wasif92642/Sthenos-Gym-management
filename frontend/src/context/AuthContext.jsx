@@ -21,8 +21,8 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const login = async (username, password) => {
-    const res = await authAPI.login({ username, password });
+  const login = async (username, password, totp) => {
+    const res = await authAPI.login({ username, password, ...(totp ? { totp } : {}) });
     const { token, admin: adminData } = res.data.data;
     localStorage.setItem('token', token);
     localStorage.setItem('admin', JSON.stringify(adminData));
@@ -39,6 +39,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={{
       admin,
+      setAdmin,
       login,
       logout,
       isAuthenticated: !!admin,

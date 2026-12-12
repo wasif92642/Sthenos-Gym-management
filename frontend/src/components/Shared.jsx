@@ -1,4 +1,5 @@
 import { Search, ArrowUpDown } from 'lucide-react';
+import { formatMoney, formatDateLocal } from '../utils/format';
 
 export function SearchInput({ value, onChange, placeholder = 'Search...' }) {
   return (
@@ -50,14 +51,12 @@ export function EmptyState({ icon: Icon, message }) {
 }
 
 export function formatCurrency(amount) {
-  return `PKR ${parseFloat(amount || 0).toLocaleString()}`;
+  return formatMoney(amount);
 }
 
 export function formatDate(date) {
   if (!date) return 'N/A';
-  return new Date(date).toLocaleDateString('en-PK', {
-    day: '2-digit', month: 'short', year: 'numeric',
-  });
+  return formatDateLocal(date);
 }
 
 export function CustomerAvatar({ customer, size = 40 }) {

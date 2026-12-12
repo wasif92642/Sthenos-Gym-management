@@ -20,6 +20,11 @@ CREATE TABLE IF NOT EXISTS admins (
   full_name VARCHAR(255) NOT NULL,
   role ENUM('super_admin', 'admin', 'staff') DEFAULT 'admin',
   is_active TINYINT(1) DEFAULT 1,
+  failed_attempts INT NOT NULL DEFAULT 0,
+  locked_until DATETIME NULL,
+  totp_secret_enc TEXT NULL,
+  totp_enabled TINYINT(1) NOT NULL DEFAULT 0,
+  last_login_at DATETIME NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
@@ -136,6 +141,158 @@ CREATE TABLE IF NOT EXISTS alerts (
   INDEX idx_created_at (created_at)
 );
 
+CREATE TABLE IF NOT EXISTS attendance (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  customer_id INT NOT NULL,
+  check_in DATETIME NOT NULL,
+  check_out DATETIME NULL,
+  method ENUM('manual', 'code') DEFAULT 'manual',
+  marked_by INT,
+  FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE,
+  FOREIGN KEY (marked_by) REFERENCES admins(id) ON DELETE SET NULL,
+  INDEX idx_check_in (check_in),
+  INDEX idx_customer_checkin (customer_id, check_in)
+);
+
+CREATE TABLE IF NOT EXISTS expenses (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  category VARCHAR(60) NOT NULL,
+  description VARCHAR(255),
+  amount DECIMAL(10, 2) NOT NULL,
+  expense_date DATE NOT NULL,
+  payment_method ENUM('cash', 'card', 'bank_transfer', 'other') DEFAULT 'cash',
+  created_by INT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (created_by) REFERENCES admins(id) ON DELETE SET NULL,
+  INDEX idx_expense_date (expense_date),
+  INDEX idx_category (category)
+);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  admin_id INT NULL,
+  admin_username VARCHAR(100) NULL,
+  action VARCHAR(80) NOT NULL,
+  entity VARCHAR(40) NULL,
+  entity_id VARCHAR(40) NULL,
+  method VARCHAR(10) NULL,
+  path VARCHAR(255) NULL,
+  status SMALLINT NULL,
+  ip VARCHAR(64) NULL,
+  details JSON NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_audit_created (created_at),
+  INDEX idx_audit_entity (entity, created_at),
+  INDEX idx_audit_admin (admin_username, created_at)
+);
+
+CREATE TABLE IF NOT EXISTS payment_config (
+  id TINYINT PRIMARY KEY DEFAULT 1,
+  secret_key_enc TEXT NULL,
+  webhook_secret_enc TEXT NULL,
+  key_hint VARCHAR(12) NULL,
+  enabled TINYINT(1) NOT NULL DEFAULT 0,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS payment_links (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  fee_record_id INT NOT NULL,
+  session_id VARCHAR(255) NOT NULL UNIQUE,
+  url TEXT NOT NULL,
+  amount DECIMAL(10, 2) NOT NULL,
+  currency VARCHAR(8) NOT NULL,
+  status ENUM('open', 'paid', 'expired') NOT NULL DEFAULT 'open',
+  created_by INT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  paid_at DATETIME NULL,
+  FOREIGN KEY (fee_record_id) REFERENCES fee_records(id) ON DELETE CASCADE,
+  INDEX idx_link_fee (fee_record_id, status)
+);
+
+CREATE TABLE IF NOT EXISTS membership_freezes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  customer_id INT NOT NULL,
+  start_date DATE NOT NULL,
+  end_date DATE NOT NULL,
+  reason VARCHAR(255) NULL,
+  ended_at DATETIME NULL,
+  created_by INT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE,
+  INDEX idx_freeze_customer (customer_id, ended_at)
+);
+
+CREATE TABLE IF NOT EXISTS leads (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  phone VARCHAR(30) NULL,
+  email VARCHAR(255) NULL,
+  source VARCHAR(40) NULL,
+  interest VARCHAR(100) NULL,
+  status ENUM('new', 'contacted', 'trial', 'won', 'lost') NOT NULL DEFAULT 'new',
+  follow_up_date DATE NULL,
+  notes TEXT NULL,
+  created_by INT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_lead_status (status, follow_up_date)
+);
+
+CREATE TABLE IF NOT EXISTS classes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  trainer VARCHAR(100) NULL,
+  weekday TINYINT NOT NULL,
+  start_time TIME NOT NULL,
+  duration_min INT NOT NULL DEFAULT 60,
+  capacity INT NOT NULL DEFAULT 20,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS class_bookings (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  class_id INT NOT NULL,
+  customer_id INT NOT NULL,
+  session_date DATE NOT NULL,
+  status ENUM('booked', 'attended', 'cancelled') NOT NULL DEFAULT 'booked',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE CASCADE,
+  FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE,
+  UNIQUE KEY unique_booking (class_id, customer_id, session_date),
+  INDEX idx_booking_date (session_date)
+);
+
+CREATE TABLE IF NOT EXISTS ai_config (
+  config_key VARCHAR(60) PRIMARY KEY,
+  config_value TEXT,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS ai_summaries (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  period ENUM('daily', 'weekly') NOT NULL,
+  content MEDIUMTEXT NOT NULL,
+  source ENUM('ai', 'rules') NOT NULL DEFAULT 'rules',
+  provider VARCHAR(30) NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_period_created (period, created_at)
+);
+
+CREATE TABLE IF NOT EXISTS ai_notifications (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  severity ENUM('info', 'warning', 'critical') DEFAULT 'info',
+  kind VARCHAR(40) NOT NULL,
+  title VARCHAR(255) NOT NULL,
+  body TEXT,
+  link VARCHAR(255) NULL,
+  dedupe_key VARCHAR(120) NOT NULL UNIQUE,
+  is_read TINYINT(1) DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_unread (is_read, created_at)
+);
+
 -- -----------------------------------------------------------------------------
 -- Seed: Package types
 -- -----------------------------------------------------------------------------
@@ -165,5 +322,10 @@ INSERT INTO gym_settings (setting_key, setting_value) VALUES
 ('theme_primary', '#e94560'),
 ('theme_accent', '#ff6b6b'),
 ('theme_bg_primary', '#0f172a'),
-('theme_bg_secondary', '#1e293b')
+('theme_bg_secondary', '#1e293b'),
+('language', 'en'),
+('currency', 'PKR'),
+('locale', 'en-PK'),
+('timezone', 'Asia/Karachi'),
+('default_country_code', '92')
 ON DUPLICATE KEY UPDATE setting_key = setting_key;

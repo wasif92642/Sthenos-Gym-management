@@ -1,29 +1,48 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Users, UserPlus, AlertTriangle, Clock, DollarSign,
-  TrendingUp, TrendingDown, Bell, CreditCard, LayoutDashboard,
-  ArrowUpRight, Minus, RefreshCw, Package, Receipt,
+  Users, UserPlus, AlertTriangle, Clock, Banknote, TrendingUp, TrendingDown, Minus,
+  CreditCard, RefreshCw, ArrowUpRight, UserCheck,
 } from 'lucide-react';
 import { feeAPI } from '../services/api';
 import { useFeeAlerts } from '../context/FeeAlertContext';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
+import { useI18n } from '../context/I18nContext';
 import { LoadingSpinner, formatCurrency, formatDate } from '../components/Shared';
+import { BarChart, ShareBars } from '../components/Charts';
+import AIInsights from '../components/AIInsights';
+import { formatMoney, getFormatConfig } from '../utils/format';
 import toast from 'react-hot-toast';
-import './Dashboard.css';
 
-function formatMonthLabel(ym) {
-  if (!ym) return '';
+function monthLabel(ym) {
   const [y, m] = ym.split('-');
-  return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString('en-PK', { month: 'short' });
+  return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString(getFormatConfig().locale, { month: 'short' });
 }
 
-function formatShortCurrency(amount) {
-  const n = Number(amount) || 0;
-  if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
-  if (n >= 1000) return `${(n / 1000).toFixed(0)}K`;
-  return String(Math.round(n));
+function Ring({ pct }) {
+  const r = 38; const c = 2 * Math.PI * r;
+  const v = Math.max(0, Math.min(100, Number(pct) || 0));
+  return (
+    <svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label={`${v}%`}>
+      <circle cx="52" cy="52" r={r} fill="none" stroke="var(--bg-sunken)" strokeWidth="9" />
+      {v > 0 && (
+        <circle
+          cx="52" cy="52" r={r} fill="none" stroke="var(--accent)" strokeWidth="9" strokeLinecap="round"
+          strokeDasharray={`${(v / 100) * c} ${c}`} transform="rotate(-90 52 52)"
+        />
+      )}
+      <text x="52" y="57" textAnchor="middle" style={{ fontSize: 20, fontWeight: 650, fill: 'var(--text-primary)' }}>{v}%</text>
+    </svg>
+  );
+}
+
+function Empty({ children }) {
+  return <p className="muted" style={{ textAlign: 'center', padding: '1.5rem 0' }}>{children}</p>;
+}
+
+function greetingKey() {
+  const h = new Date().getHours();
+  return h < 12 ? 'dash.morning' : h < 18 ? 'dash.afternoon' : 'dash.evening';
 }
 
 export default function Dashboard() {
@@ -32,11 +51,10 @@ export default function Dashboard() {
   const [refreshing, setRefreshing] = useState(false);
   const { dueToday, overdue } = useFeeAlerts();
   const { admin } = useAuth();
-  const { theme } = useTheme();
+  const { t } = useI18n();
 
   const fetchDashboard = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    else setRefreshing(true);
+    if (silent) setRefreshing(true); else setLoading(true);
     try {
       const res = await feeAPI.getDashboard();
       setStats(res.data.data);
@@ -50,374 +68,195 @@ export default function Dashboard() {
 
   useEffect(() => {
     fetchDashboard();
-    const interval = setInterval(() => fetchDashboard(true), 120000);
-    return () => clearInterval(interval);
+    const id = setInterval(() => fetchDashboard(true), 120000);
+    return () => clearInterval(id);
   }, [fetchDashboard]);
 
-  const chartData = useMemo(() => {
-    if (!stats?.monthlyTrend?.length) return [];
-    const max = Math.max(...stats.monthlyTrend.map((m) => Number(m.total)), 1);
-    return stats.monthlyTrend.map((m) => ({
-      month: m.month,
-      label: formatMonthLabel(m.month),
-      total: Number(m.total),
-      count: Number(m.payment_count),
-      heightPct: Math.max(8, (Number(m.total) / max) * 100),
-    }));
-  }, [stats]);
-
-  const maxPackageMembers = useMemo(() => {
-    if (!stats?.packageBreakdown?.length) return 1;
-    return Math.max(...stats.packageBreakdown.map((p) => Number(p.member_count)), 1);
-  }, [stats]);
+  const chartData = useMemo(
+    () => (stats?.monthlyTrend || []).map((m) => ({ label: monthLabel(m.month), total: Number(m.total) })),
+    [stats]
+  );
 
   if (loading) return <div className="page"><LoadingSpinner /></div>;
   if (!stats) return null;
 
-  const gymName = theme?.gym_name || 'STHENOS GYM';
-  const greeting = admin?.fullName || admin?.username || 'Admin';
-  const todayStr = new Date().toLocaleDateString('en-PK', {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-  });
-
-  const revenueChange = stats.revenueChangePercent ?? 0;
+  const name = (admin?.fullName || admin?.full_name || admin?.username || '').split(' ')[0];
+  const today = new Date().toLocaleDateString(getFormatConfig().locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const change = stats.revenueChangePercent ?? 0;
   const alertTotal = dueToday.length + overdue.length;
+  const DeltaIcon = change > 0 ? TrendingUp : change < 0 ? TrendingDown : Minus;
 
-  const statCards = [
-    {
-      to: '/active-customers',
-      icon: Users,
-      color: 'green',
-      value: stats.activeCustomers,
-      label: 'Active Members',
-      sub: `${stats.inactiveCustomers} inactive · ${stats.suspendedCustomers || 0} suspended`,
-    },
-    {
-      to: '/register',
-      icon: UserPlus,
-      color: 'blue',
-      value: stats.newRegistrationsThisMonth,
-      label: 'New This Month',
-      sub: 'Registrations',
-    },
-    {
-      to: '/fees',
-      icon: Clock,
-      color: 'yellow',
-      value: stats.pendingFees.count,
-      label: 'Pending Fees',
-      sub: formatCurrency(stats.pendingFees.total),
-    },
-    {
-      to: '/fees',
-      icon: AlertTriangle,
-      color: 'red',
-      value: stats.overdueFees.count,
-      label: 'Overdue Fees',
-      sub: formatCurrency(stats.overdueFees.total),
-    },
-    {
-      to: '/fees?status=paid',
-      icon: DollarSign,
-      color: 'green',
-      value: stats.paidThisMonth.count,
-      label: 'Payments This Month',
-      sub: formatCurrency(stats.paidThisMonth.total),
-    },
-    {
-      to: '/customers',
-      icon: TrendingUp,
-      color: 'blue',
-      value: stats.totalCustomers ?? (stats.activeCustomers + stats.inactiveCustomers),
-      label: 'Total Customers',
-      sub: 'All time registrations',
-    },
+  const kpis = [
+    { to: '/active-customers', icon: Users, label: t('dash.kpi.active'), value: stats.activeCustomers, sub: `${stats.inactiveCustomers} ${t('dash.inactive')} · ${stats.suspendedCustomers || 0} ${t('dash.suspended')}` },
+    { to: '/register', icon: UserPlus, label: t('dash.kpi.new'), value: stats.newRegistrationsThisMonth, sub: t('dash.kpi.newSub') },
+    { to: '/fees', icon: Clock, label: t('dash.kpi.pending'), value: stats.pendingFees.count, sub: formatCurrency(stats.pendingFees.total), tone: 'warning' },
+    { to: '/fees', icon: AlertTriangle, label: t('dash.kpi.overdue'), value: stats.overdueFees.count, sub: formatCurrency(stats.overdueFees.total), tone: stats.overdueFees.count ? 'danger' : undefined },
+    { to: '/fees?status=paid', icon: Banknote, label: t('dash.kpi.paid'), value: formatCurrency(stats.paidThisMonth.total), sub: `${stats.paidThisMonth.count} ${t('dash.payments')}`, tone: 'success' },
+    { to: '/customers', icon: UserCheck, label: t('dash.kpi.total'), value: stats.totalCustomers ?? stats.activeCustomers + stats.inactiveCustomers, sub: t('dash.kpi.totalSub') },
   ];
 
   return (
-    <div className="page dashboard-page">
-      <section className="dashboard-hero">
-        <div className="dashboard-hero-text">
-          <h1>{gymName}</h1>
-          <p>Welcome back, {greeting} — here&apos;s your gym at a glance.</p>
-          <div className="dashboard-hero-meta">{todayStr}</div>
+    <div className="page">
+      <div className="page-header">
+        <div>
+          <h1>{t(greetingKey())}, {name}</h1>
+          <p>{today}</p>
         </div>
-        <div className="dashboard-quick-actions">
-          <Link to="/register" className="btn btn-primary btn-sm">
-            <UserPlus size={16} /> Register Member
-          </Link>
-          <Link to="/fees" className="btn btn-secondary btn-sm">
-            <CreditCard size={16} /> Collect Fee
-          </Link>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => fetchDashboard(true)}
-            disabled={refreshing}
-          >
-            <RefreshCw size={16} className={refreshing ? 'spin-icon' : ''} />
-            {refreshing ? 'Refreshing...' : 'Refresh'}
+        <div className="page-actions">
+          <button className="btn btn-secondary" onClick={() => fetchDashboard(true)} disabled={refreshing}>
+            <RefreshCw size={15} className={refreshing ? 'spin-icon' : ''} /> {t('common.refresh')}
           </button>
+          <Link to="/fees" className="btn btn-secondary"><CreditCard size={15} /> {t('dash.collect')}</Link>
+          <Link to="/register" className="btn btn-primary"><UserPlus size={15} /> {t('dash.register')}</Link>
         </div>
-      </section>
+      </div>
 
       {alertTotal > 0 && (
-        <div
-          className="card"
-          style={{
-            marginBottom: '1.5rem',
-            borderColor: overdue.length ? 'var(--danger)' : 'var(--warning)',
-            background: overdue.length
-              ? 'linear-gradient(90deg, rgba(239,68,68,0.08), transparent)'
-              : 'linear-gradient(90deg, rgba(245,158,11,0.08), transparent)',
-          }}
-        >
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '1rem', justifyContent: 'space-between' }}>
-            <div>
-              <strong style={{ fontSize: '1rem' }}>
-                <Bell size={18} style={{ display: 'inline', marginRight: 8, verticalAlign: 'middle' }} />
-                {alertTotal} fee alert{alertTotal !== 1 ? 's' : ''} need attention
-              </strong>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '0.25rem' }}>
-                {dueToday.length} due today · {overdue.length} overdue · {formatCurrency(stats.outstandingTotal)} outstanding
-              </p>
-            </div>
-            <Link to="/fees" className="btn btn-primary btn-sm">
-              Review & Collect <ArrowUpRight size={16} />
-            </Link>
-          </div>
-        </div>
+        <Link to="/fees" className={`strip ${overdue.length ? 'danger' : 'warning'}`}>
+          <AlertTriangle size={16} />
+          <span>
+            <strong>{t('dash.alerts.title', { n: alertTotal })}</strong>
+            {' — '}{dueToday.length} {t('dash.alerts.dueToday')}, {overdue.length} {t('dash.alerts.overdue')}, {formatCurrency(stats.outstandingTotal)} {t('dash.alerts.outstanding')}
+          </span>
+          <span className="strip-cta">{t('dash.alerts.cta')} <ArrowUpRight size={14} /></span>
+        </Link>
       )}
 
-      <div className="stats-grid">
-        {statCards.map(({ to, icon: Icon, color, value, label, sub }) => (
-          <Link key={label} to={to} className="dashboard-stat-link">
-            <div className="stat-card">
-              <div className={`stat-icon ${color}`}>
-                <Icon size={24} />
-              </div>
-              <div className="stat-content">
-                <h3>{value}</h3>
-                <p>{label}</p>
-                {sub && <div className="sub">{sub}</div>}
-              </div>
-            </div>
+      <div className="kpi-grid kpi-grid-6">
+        {kpis.map(({ to, icon: Icon, label, value, sub, tone }) => (
+          <Link key={label} to={to} className={`kpi ${tone ? `tone-${tone}` : ''}`}>
+            <div className="kpi-label"><Icon size={14} /> {label}</div>
+            <div className="kpi-value">{value}</div>
+            <div className="kpi-sub">{sub}</div>
           </Link>
         ))}
       </div>
 
-      <div className="dashboard-highlight-grid">
-        <div className="card revenue-panel">
-          <div className="revenue-panel-header">
+      <div className="dash-row dash-row-main">
+        <div className="card">
+          <div className="card-header">
             <div>
-              <h2 className="card-title" style={{ marginBottom: '0.5rem' }}>
-                <DollarSign size={18} style={{ display: 'inline', marginRight: 8, verticalAlign: 'middle' }} />
-                Monthly Collections
-              </h2>
-              <div className="revenue-main-value">{formatCurrency(stats.paidThisMonth.total)}</div>
-              <div className={`revenue-change ${revenueChange > 0 ? 'up' : revenueChange < 0 ? 'down' : 'neutral'}`}>
-                {revenueChange > 0 ? <TrendingUp size={14} /> : revenueChange < 0 ? <TrendingDown size={14} /> : <Minus size={14} />}
-                {revenueChange > 0 ? '+' : ''}{revenueChange}% vs last month
+              <h2 className="card-title">{t('dash.collections')}</h2>
+              <div className="row" style={{ marginTop: 6, gap: '0.75rem' }}>
+                <span className="big-number">{formatCurrency(stats.paidThisMonth.total)}</span>
+                <span className={`delta ${change > 0 ? 'up' : change < 0 ? 'down' : 'flat'}`}>
+                  <DeltaIcon size={14} /> {change > 0 ? '+' : ''}{change}% {t('dash.vsLast')}
+                </span>
               </div>
             </div>
-            <div style={{ textAlign: 'right', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-              <div>{stats.paidThisMonth.count} payments</div>
-              <div>Last month: {formatCurrency(stats.paidLastMonth?.total || 0)}</div>
-            </div>
+            <span className="muted">{t('dash.lastMonth')}: {formatCurrency(stats.paidLastMonth?.total || 0)}</span>
           </div>
-
-          {chartData.length > 0 ? (
-            <div className="revenue-bars">
-              {chartData.map((bar) => (
-                <div key={bar.month} className="revenue-bar-col" title={`${bar.label}: ${formatCurrency(bar.total)} (${bar.count} payments)`}>
-                  <div className="revenue-bar-value">{formatShortCurrency(bar.total)}</div>
-                  <div className="revenue-bar-track">
-                    <div className="revenue-bar-fill" style={{ height: `${bar.heightPct}%` }} />
-                  </div>
-                  <div className="revenue-bar-label">{bar.label}</div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '2rem 0' }}>No payment data yet for trend chart</p>
-          )}
+          {chartData.length ? (
+            <BarChart
+              data={chartData}
+              series={[{ key: 'total', className: 'bar-single', label: t('dash.collections') }]}
+              format={(n) => formatMoney(n, { compact: true })}
+              ariaLabel={t('dash.collections')}
+              height={210}
+            />
+          ) : <Empty>{t('dash.noTrend')}</Empty>}
         </div>
 
-        <div className="card fee-health-panel">
-          <h2 className="card-title" style={{ marginBottom: '1rem' }}>
-            <LayoutDashboard size={18} style={{ display: 'inline', marginRight: 8, verticalAlign: 'middle' }} />
-            Fee Health
-          </h2>
-          <div className="fee-health-ring-wrap">
-            <div className="fee-health-ring" style={{ '--pct': stats.collectionRate ?? 0 }}>
-              <div className="fee-health-ring-inner">{stats.collectionRate ?? 0}%</div>
-            </div>
-            <div className="fee-health-stats">
-              <div className="fee-health-row collected">
-                <span>Collected this month</span>
-                <span>{formatCurrency(stats.paidThisMonth.total)}</span>
-              </div>
-              <div className="fee-health-row outstanding">
-                <span>Outstanding (pending + overdue)</span>
-                <span>{formatCurrency(stats.outstandingTotal)}</span>
-              </div>
-              <div className="fee-health-row today">
-                <span>Collected today</span>
-                <span>{formatCurrency(stats.collectedToday?.total || 0)}</span>
-              </div>
-            </div>
+        <div className="card">
+          <div className="card-header"><h2 className="card-title">{t('dash.health')}</h2></div>
+          <div className="row" style={{ gap: '1.25rem', flexWrap: 'nowrap' }}>
+            <Ring pct={stats.collectionRate} />
+            <dl className="defs">
+              <div><dt>{t('dash.health.collected')}</dt><dd>{formatCurrency(stats.paidThisMonth.total)}</dd></div>
+              <div><dt>{t('dash.health.outstanding')}</dt><dd>{formatCurrency(stats.outstandingTotal)}</dd></div>
+              <div><dt>{t('dash.health.today')}</dt><dd>{formatCurrency(stats.collectedToday?.total || 0)}</dd></div>
+            </dl>
           </div>
-          <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-            Collection rate = this month&apos;s payments vs total billed + outstanding workload.
-          </p>
         </div>
       </div>
 
-      <div className="dashboard-two-col">
+      <AIInsights />
+
+      <div className="dash-row dash-row-3">
         <div className="card">
           <div className="card-header">
-            <h2 className="card-title">
-              <Package size={18} style={{ display: 'inline', marginRight: 8 }} />
-              Active Members by Package
-            </h2>
-            <Link to="/settings" className="btn btn-sm btn-secondary">Packages</Link>
+            <h2 className="card-title">{t('dash.packages')}</h2>
+            <Link to="/settings" className="btn-link-sm">{t('common.manage')}</Link>
           </div>
           {stats.packageBreakdown?.length ? (
-            <div className="package-list">
-              {stats.packageBreakdown.map((pkg) => {
-                const pct = (Number(pkg.member_count) / maxPackageMembers) * 100;
-                return (
-                  <div key={pkg.package_name} className="package-row">
-                    <div className="package-row-header">
-                      <strong>{pkg.package_name}</strong>
-                      <span>{pkg.member_count} members · {formatCurrency(pkg.monthly_revenue)}/mo</span>
-                    </div>
-                    <div className="package-bar-track">
-                      <div className="package-bar-fill" style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <p style={{ color: 'var(--text-secondary)', textAlign: 'center', padding: '1.5rem' }}>No active members yet</p>
-          )}
+            <ShareBars
+              rows={stats.packageBreakdown.map((p) => ({
+                label: p.package_name,
+                value: Number(p.member_count),
+                caption: `${p.member_count} · ${formatCurrency(p.monthly_revenue)}`,
+              }))}
+            />
+          ) : <Empty>{t('dash.noMembers')}</Empty>}
         </div>
 
         <div className="card">
           <div className="card-header">
-            <h2 className="card-title">
-              <Receipt size={18} style={{ display: 'inline', marginRight: 8 }} />
-              Recent Payments
-            </h2>
-            <Link to="/fees?status=paid" className="btn btn-sm btn-secondary">View All</Link>
+            <h2 className="card-title">{t('dash.recentPayments')}</h2>
+            <Link to="/fees?status=paid" className="btn-link-sm">{t('common.viewAll')}</Link>
           </div>
           {stats.recentPayments?.length ? (
-            <div className="activity-list">
+            <div className="list">
               {stats.recentPayments.map((p) => (
-                <Link key={p.id} to={`/customers/${p.customer_id}`} className="activity-item">
-                  <div className="activity-icon payment">
-                    <DollarSign size={16} />
+                <Link key={p.id} to={`/customers/${p.customer_id}`} className="list-item">
+                  <div className="list-main">
+                    <span className="list-title">{p.name}</span>
+                    <span className="list-meta">{formatDate(p.paid_date)} · {(p.payment_method || 'cash').replace('_', ' ')}</span>
                   </div>
-                  <div className="activity-body">
-                    <strong>{p.name}</strong>
-                    <span>{p.customer_code} · {formatDate(p.paid_date)} · {(p.payment_method || 'cash').replace('_', ' ')}</span>
-                  </div>
-                  <span className="activity-amount" style={{ color: 'var(--success)' }}>
-                    {formatCurrency(p.paid_amount || p.amount)}
-                  </span>
+                  <span className="list-value" style={{ color: 'var(--success)' }}>{formatCurrency(p.paid_amount || p.amount)}</span>
                 </Link>
               ))}
             </div>
-          ) : (
-            <p style={{ color: 'var(--text-secondary)', textAlign: 'center', padding: '1.5rem' }}>No payments recorded yet</p>
-          )}
+          ) : <Empty>{t('dash.noPayments')}</Empty>}
         </div>
 
         <div className="card">
           <div className="card-header">
-            <h2 className="card-title">
-              <UserPlus size={18} style={{ display: 'inline', marginRight: 8 }} />
-              Recent Registrations
-            </h2>
-            <Link to="/customers" className="btn btn-sm btn-secondary">View All</Link>
+            <h2 className="card-title">{t('dash.recentSignups')}</h2>
+            <Link to="/customers" className="btn-link-sm">{t('common.viewAll')}</Link>
           </div>
           {stats.recentRegistrations?.length ? (
-            <div className="activity-list">
+            <div className="list">
               {stats.recentRegistrations.map((c) => (
-                <Link key={c.id} to={`/customers/${c.id}`} className="activity-item">
-                  <div className="activity-icon register">
-                    <Users size={16} />
+                <Link key={c.id} to={`/customers/${c.id}`} className="list-item">
+                  <div className="list-main">
+                    <span className="list-title">{c.name}</span>
+                    <span className="list-meta">{c.package_type_name || '—'} · {formatDate(c.registration_date)}</span>
                   </div>
-                  <div className="activity-body">
-                    <strong>{c.name}</strong>
-                    <span>{c.customer_code} · {c.package_type_name || 'No package'} · {formatDate(c.registration_date)}</span>
-                  </div>
-                  <span className="activity-amount">{formatCurrency(c.monthly_fee)}</span>
+                  <span className="list-value">{formatCurrency(c.monthly_fee)}</span>
                 </Link>
               ))}
             </div>
-          ) : (
-            <p style={{ color: 'var(--text-secondary)', textAlign: 'center', padding: '1.5rem' }}>No registrations yet</p>
-          )}
+          ) : <Empty>{t('dash.noSignups')}</Empty>}
         </div>
       </div>
 
-      <div className="dashboard-alert-grid">
-        <div className="card">
-          <div className="card-header">
-            <h2 className="card-title">
-              <Bell size={18} style={{ display: 'inline', marginRight: 8 }} />
-              Due Today
-              <span className="alert-summary-badge warning" style={{ marginLeft: 8 }}>{dueToday.length}</span>
-            </h2>
-            <Link to="/fees" className="btn btn-sm btn-secondary">Manage</Link>
-          </div>
-          {dueToday.length ? dueToday.slice(0, 6).map((fee) => (
-            <div key={fee.id} className="alert-row due-today pulse">
-              <div style={{ flex: 1 }}>
-                <strong>{fee.name}</strong>
-                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                  {fee.customer_code} · {fee.phone}
-                </div>
-              </div>
-              <strong style={{ color: 'var(--warning)', marginRight: '0.5rem' }}>{formatCurrency(fee.amount)}</strong>
-              <Link to="/fees" className="btn btn-success btn-sm">Pay</Link>
+      <div className="dash-row dash-row-2">
+        {[
+          { key: 'due', title: t('dash.dueToday'), list: dueToday, tone: 'warning', empty: t('dash.noneDue'), meta: (f) => f.phone },
+          { key: 'over', title: t('dash.overdue'), list: overdue, tone: 'danger', empty: t('dash.noneOverdue'), meta: (f) => `${t('dash.since')} ${formatDate(f.due_date)}` },
+        ].map(({ key, title, list, tone, empty, meta }) => (
+          <div className="card" key={key}>
+            <div className="card-header">
+              <h2 className="card-title">{title} <span className={`pill-count ${list.length ? tone : ''}`}>{list.length}</span></h2>
+              <Link to="/fees" className="btn-link-sm">{t('common.manage')}</Link>
             </div>
-          )) : (
-            <p style={{ color: 'var(--text-secondary)', textAlign: 'center', padding: '1.5rem' }}>No fees due today — great job!</p>
-          )}
-        </div>
-
-        <div className="card">
-          <div className="card-header">
-            <h2 className="card-title">
-              <AlertTriangle size={18} style={{ display: 'inline', marginRight: 8, color: 'var(--danger)' }} />
-              Overdue
-              <span className="alert-summary-badge danger" style={{ marginLeft: 8 }}>{overdue.length}</span>
-            </h2>
-            <Link to="/fees" className="btn btn-sm btn-secondary">Manage</Link>
-          </div>
-          {overdue.length ? overdue.slice(0, 6).map((fee) => (
-            <div key={fee.id} className="alert-row overdue">
-              <div style={{ flex: 1 }}>
-                <strong>{fee.name}</strong>
-                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                  {fee.customer_code} · Since {formatDate(fee.due_date)}
-                </div>
+            {list.length ? (
+              <div className="list">
+                {list.slice(0, 6).map((fee) => (
+                  <div key={fee.id} className="list-item">
+                    <div className="list-main">
+                      <span className="list-title">{fee.name}</span>
+                      <span className="list-meta">{fee.customer_code} · {meta(fee)}</span>
+                    </div>
+                    <span className="list-value" style={{ color: `var(--${tone})` }}>{formatCurrency(fee.amount)}</span>
+                    <Link to="/fees" className="btn btn-secondary btn-sm">{t('dash.collectShort')}</Link>
+                  </div>
+                ))}
               </div>
-              <strong style={{ color: 'var(--danger)', marginRight: '0.5rem' }}>{formatCurrency(fee.amount)}</strong>
-              <Link to="/fees" className="btn btn-success btn-sm">Pay</Link>
-            </div>
-          )) : (
-            <p style={{ color: 'var(--text-secondary)', textAlign: 'center', padding: '1.5rem' }}>No overdue fees</p>
-          )}
-        </div>
+            ) : <Empty>{empty}</Empty>}
+          </div>
+        ))}
       </div>
-
-      <p className="dashboard-refresh-note">Dashboard auto-refreshes every 2 minutes · Last loaded {new Date().toLocaleTimeString()}</p>
-
-      <style>{`.spin-icon { animation: spin 0.8s linear infinite; }`}</style>
     </div>
   );
 }

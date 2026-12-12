@@ -42,6 +42,15 @@ export const authAPI = {
   login: (data) => api.post('/auth/login', data),
   getProfile: () => api.get('/auth/profile'),
   changePassword: (data) => api.post('/auth/change-password', data),
+  twoFactorSetup: () => api.post('/auth/2fa/setup'),
+  twoFactorEnable: (data) => api.post('/auth/2fa/enable', data),
+  twoFactorDisable: (data) => api.post('/auth/2fa/disable', data),
+};
+
+export const adminAPI = {
+  audit: (params) => api.get('/admin/audit', { params }),
+  backup: () => api.get('/admin/backup', { responseType: 'blob' }),
+  restore: (backup) => api.post('/admin/restore', { backup, confirm: 'RESTORE' }),
 };
 
 export const customerAPI = {
@@ -92,6 +101,45 @@ export const templateAPI = {
   }),
 };
 
+export const aiAPI = {
+  status: () => api.get('/ai/status'),
+  insights: () => api.get('/ai/insights'),
+  chat: (data) => api.post('/ai/chat', data),
+  reminder: (data) => api.post('/ai/reminder', data),
+  bulkReminders: (data) => api.post('/ai/reminders/bulk', data),
+  workoutPlan: (data) => api.post('/ai/workout-plan', data),
+  getConfig: () => api.get('/ai/config'),
+  saveConfig: (data) => api.put('/ai/config', data),
+  removeKey: () => api.delete('/ai/config/key'),
+  testConnection: () => api.post('/ai/config/test'),
+  summaries: () => api.get('/ai/summaries'),
+  createSummary: (data) => api.post('/ai/summaries', data),
+  notifications: () => api.get('/ai/notifications'),
+  markNotificationRead: (id) => api.patch(`/ai/notifications/${id}/read`),
+  markAllNotificationsRead: () => api.post('/ai/notifications/read-all'),
+  runAutomation: () => api.post('/ai/automation/run'),
+};
+
+export const attendanceAPI = {
+  list: (params) => api.get('/attendance', { params }),
+  stats: () => api.get('/attendance/stats'),
+  checkIn: (data) => api.post('/attendance/check-in', data),
+  checkOut: (id) => api.post(`/attendance/${id}/check-out`),
+};
+
+export const expenseAPI = {
+  list: (params) => api.get('/expenses', { params }),
+  summary: () => api.get('/expenses/summary'),
+  create: (data) => api.post('/expenses', data),
+  remove: (id) => api.delete(`/expenses/${id}`),
+};
+
+export const staffAPI = {
+  list: () => api.get('/staff'),
+  create: (data) => api.post('/staff', data),
+  update: (id, data) => api.patch(`/staff/${id}`, data),
+};
+
 export const settingsAPI = {
   getCustomFields: () => api.get('/settings/custom-fields'),
   getAllCustomFields: () => api.get('/settings/custom-fields/all'),
@@ -106,3 +154,36 @@ export const settingsAPI = {
 };
 
 export default api;
+
+export const paymentAPI = {
+  status: () => api.get('/payments/status'),
+  getConfig: () => api.get('/payments/config'),
+  saveConfig: (data) => api.put('/payments/config', data),
+  removeKeys: () => api.delete('/payments/config/keys'),
+  test: () => api.post('/payments/config/test'),
+  createLink: (feeId) => api.post(`/payments/fees/${feeId}/link`),
+};
+
+export const membershipAPI = {
+  freezes: () => api.get('/memberships/freezes'),
+  freeze: (id, data) => api.post(`/memberships/${id}/freeze`, data),
+  unfreeze: (id) => api.post(`/memberships/${id}/unfreeze`),
+  changePlan: (id, data) => api.post(`/memberships/${id}/change-plan`, data),
+};
+
+export const leadAPI = {
+  list: (params) => api.get('/leads', { params }),
+  create: (data) => api.post('/leads', data),
+  update: (id, data) => api.patch(`/leads/${id}`, data),
+  remove: (id) => api.delete(`/leads/${id}`),
+};
+
+export const classAPI = {
+  schedule: (from) => api.get('/classes/schedule', { params: { from } }),
+  create: (data) => api.post('/classes', data),
+  update: (id, data) => api.patch(`/classes/${id}`, data),
+  bookings: (id, date) => api.get(`/classes/${id}/bookings`, { params: { date } }),
+  book: (id, data) => api.post(`/classes/${id}/book`, data),
+  cancelBooking: (id) => api.post(`/classes/bookings/${id}/cancel`),
+  attend: (id) => api.post(`/classes/bookings/${id}/attend`),
+};

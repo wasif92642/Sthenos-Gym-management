@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { UserPlus, Save } from 'lucide-react';
 import { customerAPI, settingsAPI } from '../services/api';
 import PhotoCapture from '../components/PhotoCapture';
+import { formatMoney, currencySymbol } from '../utils/format';
 import toast from 'react-hot-toast';
 
 export default function RegisterCustomer() {
@@ -171,7 +172,7 @@ export default function RegisterCustomer() {
             <select name="package_type_id" className="form-control" value={form.package_type_id} onChange={handleChange}>
               <option value="">Select package...</option>
               {packages.map((p) => (
-                <option key={p.id} value={p.id}>{p.name} — PKR {parseFloat(p.default_monthly_fee).toLocaleString()}</option>
+                <option key={p.id} value={p.id}>{p.name} — {formatMoney(p.default_monthly_fee)}</option>
               ))}
             </select>
           </div>
@@ -185,7 +186,7 @@ export default function RegisterCustomer() {
             <small style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Monthly fee due on this day each month</small>
           </div>
           <div className="form-group">
-            <label>Monthly Fee (PKR) <span className="required">*</span></label>
+            <label>Monthly Fee ({currencySymbol()}) <span className="required">*</span></label>
             <input name="monthly_fee" type="number" min="0" step="0.01" className="form-control" value={form.monthly_fee} onChange={handleChange} required />
           </div>
         </div>
